@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess Coin Tutor</title>
+    <style>
+        :root {
+            --color-primary: #2186AC;
+            --color-primary-hover: #1a6b8f;
+            --color-bg-light: #f5f5f5;
+            --color-bg-dark: #2c2c2c;
+            --color-square-light: #f0d9b5;
+            --color-square-dark: #b58863;
+            --color-highlight: #baca44;
+            --color-correct: #6ec76e;
+            --color-incorrect: #e74c3c;
+            --color-coin: #FFD700;
+            --color-text: #333;
+            --color-text-light: #fff;
+            --radius-base: 8px;
+            --space-16: 16px;
+            --space-24: 24px;
+            --space-32: 32px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: var(--space-24);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--color-text);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: var(--space-32);
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header h1 {
+            margin: 0 0 var(--space-16) 0;
+            font-size: 32px;
+            color: var(--color-text-light);
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            margin: 0;
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            margin-top: var(--space-16);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #FFD700, #FFA500);
+            width: 0%;
+            transition: width 0.4s ease;
+            border-radius: 4px;
+        }
+
+        .stage-selector {
+            display: flex;
+            gap: var(--space-16);
+            justify-content: center;
+            margin-bottom: var(--space-32);
+            flex-wrap: wrap;
+            animation: fadeIn 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .stage-btn {
+            padding: 12px 24px;
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-base);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            transition: all 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+            backdrop-filter: blur(10px);
+        }
+
+        .stage-btn:hover {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .stage-btn.active {
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #333;
+            border-color: white;
+            box-shadow: 0 15px 40px rgba(255, 215, 0, 0.4);
+            transform: scale(1.05);
+        }
+
+        .board-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: var(--space-24);
+            animation: fadeIn 0.8s ease-out 0.4s both;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 0;
+            width: 100%;
+            max-width: 500px;
+            aspect-ratio: 1;
+            border: 4px solid rgba(255, 255, 255, 0.8);
+            background: #333;
+            border-radius: 8px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+        }
+
+        .square {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            transition: all 200ms;
+            position: relative;
+            font-weight: bold;
+            font-size: clamp(12px, 5vw, 16px);
+            overflow: hidden;
+        }
+
+        .square::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 200ms;
+        }
+
+        .square.light {
+            background: var(--color-square-light);
+            color: #8b7355;
+        }
+
+        .square.dark {
+            background: var(--color-square-dark);
+            color: #d7ccc8;
+        }
+
+        .square:hover::before {
+            opacity: 1;
+        }
+
+        .coin {
+            width: 50%;
+            height: 50%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #FFED4E, var(--color-coin), #DAA520);
+            box-shadow: inset -2px -2px 5px rgba(0, 0, 0, 0.3), 0 4px 15px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+            animation: coinBounce 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            z-index: 10;
+        }
+
+        @keyframes coinBounce {
+            0% {
+                transform: scale(0) rotate(-180deg);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(1.1) rotate(10deg);
+            }
+            100% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+
+        .square.coin-active {
+            background: linear-gradient(135deg, #FFF9C4, #FFEB3B) !important;
+            box-shadow: inset 0 0 20px rgba(255, 215, 0, 0.5), 0 0 30px rgba(255, 215, 0, 0.5);
+            animation: coinGlow 1.5s ease-in-out infinite;
+        }
+
+        @keyframes coinGlow {
+            0%, 100% {
+                box-shadow: inset 0 0 20px rgba(255, 215, 0, 0.5), 0 0 30px rgba(255, 215, 0, 0.5);
+            }
+            50% {
+                box-shadow: inset 0 0 30px rgba(255, 215, 0, 0.8), 0 0 50px rgba(255, 215, 0, 0.8);
+            }
+        }
+
+        .square.highlighted {
+            background: var(--color-highlight) !important;
+            color: #333;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.3), 0 0 40px rgba(186, 202, 68, 0.6);
+            animation: pulse 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .square.correct {
+            background: var(--color-correct) !important;
+            color: white;
+            animation: correctPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes correctPop {
+            0% {
+                transform: scale(1) rotate(0deg);
+            }
+            50% {
+                transform: scale(1.15) rotate(5deg);
+            }
+            100% {
+                transform: scale(1) rotate(0deg);
+            }
+        }
+
+        .square.incorrect {
+            background: var(--color-incorrect) !important;
+            color: white;
+            animation: shake 0.4s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(-8px) rotate(-1deg); }
+            75% { transform: translateX(8px) rotate(1deg); }
+        }
+
+        .info-panel {
+            background: rgba(255, 255, 255, 0.95);
+            padding: var(--space-24);
+            border-radius: var(--radius-base);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            max-width: 500px;
+            width: 100%;
+            backdrop-filter: blur(10px);
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: var(--space-16);
+            font-size: 14px;
+            align-items: center;
+        }
+
+        .info-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .label {
+            color: #666;
+            font-weight: 600;
+        }
+
+        .value {
+            font-weight: bold;
+            color: var(--color-primary);
+            font-size: 18px;
+        }
+
+        .instruction {
+            background: linear-gradient(135deg, rgba(33, 134, 172, 0.1), rgba(255, 215, 0, 0.1));
+            padding: var(--space-16);
+            border-radius: var(--radius-base);
+            border-left: 5px solid var(--color-primary);
+            margin-bottom: var(--space-24);
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .instruction strong {
+            color: var(--color-primary);
+        }
+
+        .mnemonic {
+            background: rgba(255, 215, 0, 0.15);
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-top: 8px;
+            font-style: italic;
+            color: #555;
+            border-left: 3px solid var(--color-coin);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .status-message {
+            text-align: center;
+            font-weight: bold;
+            min-height: 24px;
+            margin-top: var(--space-16);
+            font-size: 16px;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .status-correct {
+            color: var(--color-correct);
+        }
+
+        .status-incorrect {
+            color: var(--color-incorrect);
+        }
+
+        .controls {
+            display: flex;
+            gap: var(--space-16);
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: var(--space-24);
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: var(--radius-base);
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--color-text);
+            border: 2px solid rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: white;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .coin-legend {
+            background: rgba(255, 255, 255, 0.95);
+            padding: var(--space-16);
+            border-radius: var(--radius-base);
+            max-width: 500px;
+            width: 100%;
+            margin-top: var(--space-24);
+        }
+
+        .coin-item {
+            display: flex;
+            align-items: center;
+            gap: var(--space-16);
+            margin-bottom: var(--space-16);
+            padding: var(--space-12);
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), transparent);
+            border-radius: var(--radius-base);
+            animation: slideRight 0.5s ease-out;
+            animation-fill-mode: both;
+        }
+
+        @keyframes slideRight {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .coin-item:nth-child(1) { animation-delay: 0.1s; }
+        .coin-item:nth-child(2) { animation-delay: 0.2s; }
+        .coin-item:nth-child(3) { animation-delay: 0.3s; }
+        .coin-item:nth-child(4) { animation-delay: 0.4s; }
+
+        .coin-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #FFED4E, var(--color-coin), #DAA520);
+            box-shadow: inset -2px -2px 5px rgba(0, 0, 0, 0.2), 0 4px 10px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .coin-info {
+            flex: 1;
+        }
+
+        .coin-info-coord {
+            font-weight: bold;
+            color: var(--color-primary);
+            font-size: 16px;
+        }
+
+        .coin-info-mnemonic {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: var(--space-16);
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .board {
+                max-width: 100%;
+            }
+
+            .coin-legend {
+                margin-top: var(--space-16);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🪙 Chess Coin Tutor 🪙</h1>
+            <p>Learn chess coordinates through coins and mnemonics</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <div class="stage-selector">
+            <button class="stage-btn active" data-stage="1">Stage 1: Learn Coins</button>
+            <button class="stage-btn" data-stage="2">Stage 2: Match Coins</button>
+            <button class="stage-btn" data-stage="3">Stage 3: Recall & Quiz</button>
+        </div>
+
+        <div class="instruction" id="instruction">
+            <strong>Stage 1: Learn Coins</strong><br>
+            Click on coins to see their coordinates. Remember the position and mnemonic!
+            <div class="mnemonic" id="mnemonicText"></div>
+        </div>
+
+        <div class="board-container">
+            <div class="board" id="board"></div>
+
+            <div class="info-panel">
+                <div class="info-row">
+                    <span class="label">Current Coordinate:</span>
+                    <span class="value" id="currentCoord">—</span>
+                </div>
+                <div class="info-row" id="scoreRow" class="hidden">
+                    <span class="label">Score:</span>
+                    <span class="value" id="score">0 / 0</span>
+                </div>
+                <div class="info-row">
+                    <span class="status-message" id="statusMessage"></span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-secondary" id="resetBtn">Reset</button>
+                <button class="btn btn-primary" id="actionBtn" disabled>Next Coin</button>
+            </div>
+        </div>
+
+        <div class="coin-legend" id="coinLegend">
+            <strong>🪙 Coin Positions & Mnemonics:</strong>
+            <div id="legendContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const board = document.getElementById('board');
+        const currentCoordSpan = document.getElementById('currentCoord');
+        const scoreSpan = document.getElementById('score');
+        const statusMessage = document.getElementById('statusMessage');
+        const resetBtn = document.getElementById('resetBtn');
+        const actionBtn = document.getElementById('actionBtn');
+        const instructionDiv = document.getElementById('instruction');
+        const mnemonicText = document.getElementById('mnemonicText');
+        const scoreRow = document.getElementById('scoreRow');
+        const stageBtns = document.querySelectorAll('.stage-btn');
+        const progressFill = document.getElementById('progressFill');
+        const coinLegend = document.getElementById('coinLegend');
+        const legendContent = document.getElementById('legendContent');
+
+        let currentStage = 1;
+        let currentCoinIdx = 0;
+        let currentCoord = null;
+        let selectedCoord = null;
+        let score = 0;
+        let total = 0;
+        let answered = false;
+
+        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+        // Strategic coin positions with mnemonics
+        const coinPositions = [
+            { coord: 'a1', mnemonic: 'Apple Anchor - Start here!' },
+            { coord: 'h1', mnemonic: 'Help Harbor - Right corner' },
+            { coord: 'a8', mnemonic: 'Apple Above - Top left' },
+            { coord: 'h8', mnemonic: 'Help High - Top right' },
+            { coord: 'd4', mnemonic: 'Dynasty Down-center - Queen\'s control' },
+            { coord: 'e4', mnemonic: 'Emperor\'s Entry - King\'s gateway' },
+            { coord: 'd5', mnemonic: 'Destiny Defended - Central strength' },
+            { coord: 'e5', mnemonic: 'Elite Encounter - Heart of board' },
+        ];
+
+        // Initialize board
+        function initBoard() {
+            board.innerHTML = '';
+            for (let rank of ranks) {
+                for (let file of files) {
+                    const square = document.createElement('div');
+                    const coord = file + rank;
+                    const isLight = (files.indexOf(file) + ranks.indexOf(rank)) % 2 === 0;
+                    
+                    square.className = `square ${isLight ? 'light' : 'dark'}`;
+                    square.dataset.coord = coord;
+                    
+                    // Add coin if this is a coin position
+                    const coinPos = coinPositions.find(cp => cp.coord === coord);
+                    if (coinPos) {
+                        square.classList.add('coin-active');
+                        const coin = document.createElement('div');
+                        coin.className = 'coin';
+                        coin.textContent = '🪙';
+                        square.appendChild(coin);
+                    } else if (currentStage === 1) {
+                        square.textContent = '';
+                    }
+                    
+                    square.addEventListener('click', () => handleSquareClick(coord, square));
+                    board.appendChild(square);
+                }
+            }
+        }
+
+        // Update coin legend
+        function updateLegend() {
+            legendContent.innerHTML = coinPositions.map((coin, idx) => {
+                return `
+                    <div class="coin-item">
+                        <div class="coin-circle">${idx + 1}</div>
+                        <div class="coin-info">
+                            <div class="coin-info-coord">${coin.coord.toUpperCase()}</div>
+                            <div class="coin-info-mnemonic">${coin.mnemonic}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Speak coordinate
+        function speakCoordinate(coord) {
+            if ('speechSynthesis' in window) {
+                speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(coord.toUpperCase());
+                utterance.rate = 0.9;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Handle stage change
+        stageBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                stageBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentStage = parseInt(btn.dataset.stage);
+                resetGame();
+                updateInstruction();
+            });
+        });
+
+        // Update instruction
+        function updateInstruction() {
+            const instructions = {
+                1: '<strong>Stage 1: Learn Coins</strong><br>Click on coins to see their coordinates and mnemonics. Explore and memorize!',
+                2: '<strong>Stage 2: Match Coins</strong><br>A coin will be highlighted. Click the correct square or say its coordinate!',
+                3: '<strong>Stage 3: Recall & Quiz</strong><br>Identify hidden coins by clicking their locations. Earn points for correct answers!'
+            };
+            instructionDiv.innerHTML = instructions[currentStage];
+            mnemonicText.textContent = '';
+        }
+
+        // Handle square click
+        function handleSquareClick(coord, element) {
+            const isCoinPos = coinPositions.some(cp => cp.coord === coord);
+
+            if (currentStage === 1) {
+                // Learn mode
+                if (isCoinPos) {
+                    const coinInfo = coinPositions.find(cp => cp.coord === coord);
+                    currentCoordSpan.textContent = coord.toUpperCase();
+                    mnemonicText.textContent = `💡 ${coinInfo.mnemonic}`;
+                    speakCoordinate(coord);
+                    statusMessage.textContent = '';
+                }
+            } else if (currentStage === 2 || currentStage === 3) {
+                // Match & Quiz modes
+                if (currentCoord && !answered) {
+                    handleCoinSelection(coord, element);
+                }
+            }
+        }
+
+        // Handle coin selection
+        function handleCoinSelection(coord, element) {
+            selectedCoord = coord;
+            answered = true;
+            total++;
+
+            if (coord === currentCoord) {
+                element.classList.add('correct');
+                statusMessage.textContent = '✓ Correct!';
+                statusMessage.className = 'status-message status-correct';
+                score++;
+                speakCoordinate(coord);
+            } else {
+                element.classList.add('incorrect');
+                const correctElement = document.querySelector(`[data-coord="${currentCoord}"]`);
+                correctElement.classList.add('correct');
+                statusMessage.textContent = `✗ Wrong! It was ${currentCoord.toUpperCase()}`;
+                statusMessage.className = 'status-message status-incorrect';
+                speakCoordinate(currentCoord);
+            }
+
+            scoreSpan.textContent = `${score} / ${total}`;
+            progressFill.style.width = ((score / total) * 100) + '%';
+            actionBtn.disabled = false;
+            actionBtn.textContent = 'Next Coin';
+        }
+
+        // Get next random coin
+        function nextCoin() {
+            const squares = document.querySelectorAll('.square');
+            squares.forEach(s => {
+                s.classList.remove('highlighted', 'correct', 'incorrect');
+            });
+
+            currentCoinIdx = Math.floor(Math.random() * coinPositions.length);
+            currentCoord = coinPositions[currentCoinIdx].coord;
+            const coinInfo = coinPositions[currentCoinIdx];
+            
+            const element = document.querySelector(`[data-coord="${currentCoord}"]`);
+            element.classList.add('highlighted');
+
+            currentCoordSpan.textContent = '?';
+            mnemonicText.textContent = currentStage === 3 ? '' : `💡 ${coinInfo.mnemonic}`;
+            statusMessage.textContent = '';
+            selectedCoord = null;
+            answered = false;
+            actionBtn.disabled = true;
+            actionBtn.textContent = 'Waiting...';
+
+            speakCoordinate(currentCoord);
+        }
+
+        // Reset game
+        function resetGame() {
+            score = 0;
+            total = 0;
+            currentCoord = null;
+            selectedCoord = null;
+            answered = false;
+            currentCoordSpan.textContent = '—';
+            statusMessage.textContent = '';
+            mnemonicText.textContent = '';
+            scoreRow.classList.toggle('hidden', currentStage === 1);
+            actionBtn.disabled = true;
+            progressFill.style.width = '0%';
+
+            initBoard();
+
+            if (currentStage > 1) {
+                scoreSpan.textContent = '0 / 0';
+                nextCoin();
+            }
+        }
+
+        // Action button
+        actionBtn.addEventListener('click', () => {
+            if (currentStage > 1) {
+                nextCoin();
+            }
+        });
+
+        // Reset button
+        resetBtn.addEventListener('click', resetGame);
+
+        // Initialize
+        initBoard();
+        updateInstruction();
+        updateLegend();
+    </script>
+</body>
+</html>
